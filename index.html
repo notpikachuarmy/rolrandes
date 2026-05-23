@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ficha de Personaje RPG</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --text-color: #e0e0e0;
+            --accent: #d4af37; /* Dorado rolero */
+            --border: #333;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+        h1, h2, h3 { color: var(--accent); margin-top: 0; }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        .panel {
+            background: var(--panel-bg);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+        .header-actions {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        button {
+            background: var(--accent);
+            color: #000;
+            border: none;
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 0 5px;
+        }
+        button:hover { opacity: 0.8; }
+        button.danger { background: #cf6679; color: white; }
+        
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9em; }
+        input[type="text"], input[type="number"], textarea, select {
+            width: 100%;
+            padding: 8px;
+            background: #2a2a2a;
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        .stat-box {
+            background: #2a2a2a;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .stat-box input { width: 50px; text-align: center; font-size: 1.2em; display: inline-block; }
+        .stat-total { color: var(--accent); font-weight: bold; display: block; margin-top: 5px; font-size: 0.9em;}
+        
+        /* Dynamic Lists */
+        .dynamic-list { margin-top: 10px; }
+        .list-item {
+            background: #2a2a2a;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            border-left: 3px solid var(--accent);
+            position: relative;
+        }
+        .list-item button.remove {
+            position: absolute; top: 10px; right: 10px; background: #cf6679; padding: 2px 6px; font-size: 12px;
+        }
+        
+        /* Inventory Subcategories */
+        .inventory-container {
+            border: 1px solid var(--border);
+            padding: 10px;
+            margin-bottom: 15px;
+            background: #1a1a1a;
+        }
+        .inventory-container h4 { margin: 0 0 10px 0; display: flex; justify-content: space-between;}
+    </style>
+</head>
+<body>
+
+    <div class="header-actions">
+        <h1>Forja de Personaje</h1>
+        <button onclick="exportData()">⬇️ Exportar (JSON)</button>
+        <button onclick="document.getElementById('importFile').click()">⬆️ Importar</button>
+        <input type="file" id="importFile" style="display:none" accept=".json" onchange="importData(event)">
+        <button class="danger" onclick="clearData()">🗑️ Limpiar Todo</button>
+    </div>
+
+    <div class="container" id="app">
+        <!-- SECCIÓN 1: LORE Y BIO -->
+        <div class="panel">
+            <h2>Biografía</h2>
+            <div class="form-group">
+                <label>Nombre</label>
+                <input type="text" id="nombre" oninput="saveData()">
+            </div>
+            <div class="form-group">
+                <label>Apodos (separados por comas)</label>
+                <input type="text" id="apodos" oninput="saveData()" placeholder="El Rápido, Sombra...">
+            </div>
+            <div class="form-group">
+                <label>Raza</label>
+                <input type="text" id="raza" oninput="saveData()">
+            </div>
+            <div class="form-group">
+                <label>Sendero (Clase)</label>
+                <input type="text" id="sendero" oninput="saveData()">
+            </div>
+            <div class="form-group">
+                <label>Lore / Historia</label>
+                <textarea id="lore" oninput="saveData()"></textarea>
+            </div>
+            <div class="form-group">
+                <label>Apariencia</label>
+                <textarea id="apariencia" oninput="saveData()"></textarea>
+            </div>
+        </div>
+
+        <!-- SECCIÓN 2: STATS Y HABILIDADES -->
+        <div class="panel">
+            <h2>Atributos (Stats)</h2>
+            <p style="font-size:0.8em; color:#aaa;">(El total suma el base + bonos pasivos)</p>
+            <div class="stats-grid" id="stats-container">
+                <!-- Generado por JS -->
+            </div>
+
+            <hr style="border-color: var(--border); margin: 20px 0;">
+
+            <h2>Habilidades Activas</h2>
+            <div class="form-group">
+                <input type="text" id="act-name" placeholder="Nombre de la habilidad">
+                <textarea id="act-desc" placeholder="Descripción de la habilidad"></textarea>
+                <button onclick="addActiva()" style="width:100%; margin:0;">+ Añadir Activa</button>
+            </div>
+            <div id="activas-list" class="dynamic-list"></div>
+
+            <hr style="border-color: var(--border); margin: 20px 0;">
+
+            <h2>Habilidades Pasivas</h2>
+            <div class="form-group">
+                <input type="text" id="pas-name" placeholder="Nombre">
+                <textarea id="pas-desc" placeholder="Descripción"></textarea>
+                <select id="pas-stat">
+                    <option value="none">Bono a Stat: Ninguno (Situacional)</option>
+                    <option value="CONS">CONS</option>
+                    <option value="FUE">FUE</option>
+                    <option value="AGL">AGL</option>
+                    <option value="PER">PER</option>
+                    <option value="SIG">SIG</option>
+                    <option value="CAR">CAR</option>
+                    <option value="INT">INT</option>
+                    <option value="VOL">VOL</option>
+                </select>
+                <input type="number" id="pas-bonus" placeholder="Valor del bono (+)" value="0">
+                <button onclick="addPasiva()" style="width:100%; margin-top:5px;">+ Añadir Pasiva</button>
+            </div>
+            <div id="pasivas-list" class="dynamic-list"></div>
+        </div>
+
+        <!-- SECCIÓN 3: INVENTARIO -->
+        <div class="panel">
+            <h2>Inventario</h2>
+            <div class="form-group">
+                <input type="text" id="inv-cat-name" placeholder="Ej: Mochila pequeña, Cinturón...">
+                <button onclick="addInventoryCategory()" style="width:100%; margin-top:5px;">+ Crear Contenedor</button>
+            </div>
+            <div id="inventory-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const STATS_LIST = ['CONS', 'FUE', 'AGL', 'PER', 'SIG', 'CAR', 'INT', 'VOL'];
+        
+        let character = {
+            nombre: "", apodos: "", raza: "", sendero: "", lore: "", apariencia: "",
+            stats: { CONS: 0, FUE: 0, AGL: 0, PER: 0, SIG: 0, CAR: 0, INT: 0, VOL: 0 },
+            activas: [], pasivas: [], inventario: []
+        };
+
+        // --- INICIALIZACIÓN ---
+        function init() {
+            renderStatsInputs();
+            loadData();
+        }
+
+        function renderStatsInputs() {
+            const container = document.getElementById('stats-container');
+            container.innerHTML = '';
+            STATS_LIST.forEach(stat => {
+                container.innerHTML += `
+                    <div class="stat-box">
+                        <label>${stat}</label>
+                        <input type="number" id="stat-${stat}" value="${character.stats[stat]}" oninput="updateStat('${stat}', this.value)">
+                        <span class="stat-total" id="total-${stat}">Total: 0</span>
+                    </div>
+                `;
+            });
+        }
+
+        // --- LÓGICA DE DATOS ---
+        function saveData() {
+            // Guardar inputs básicos
+            ['nombre', 'apodos', 'raza', 'sendero', 'lore', 'apariencia'].forEach(id => {
+                character[id] = document.getElementById(id).value;
+            });
+            localStorage.setItem('rpg_character', JSON.stringify(character));
+            calculateTotals();
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('rpg_character');
+            if (saved) {
+                character = JSON.parse(saved);
+                // Restaurar inputs básicos
+                ['nombre', 'apodos', 'raza', 'sendero', 'lore', 'apariencia'].forEach(id => {
+                    if (document.getElementById(id)) document.getElementById(id).value = character[id] || "";
+                });
+                // Restaurar stats
+                STATS_LIST.forEach(stat => {
+                    if (!character.stats[stat]) character.stats[stat] = 0;
+                    document.getElementById(`stat-${stat}`).value = character.stats[stat];
+                });
+            }
+            renderActivas();
+            renderPasivas();
+            renderInventory();
+            calculateTotals();
+        }
+
+        // --- STATS Y CÁLCULOS ---
+        function updateStat(stat, value) {
+            character.stats[stat] = parseInt(value) || 0;
+            saveData();
+        }
+
+        function calculateTotals() {
+            let bonuses = {};
+            STATS_LIST.forEach(s => bonuses[s] = 0);
+            
+            character.pasivas.forEach(p => {
+                if (p.stat !== 'none' && p.bonus) bonuses[p.stat] += parseInt(p.bonus);
+            });
+
+            STATS_LIST.forEach(stat => {
+                let base = character.stats[stat] || 0;
+                let total = base + bonuses[stat];
+                let el = document.getElementById(`total-${stat}`);
+                if (el) el.innerText = `Total: ${total} ${bonuses[stat] > 0 ? '(+'+bonuses[stat]+')' : ''}`;
+            });
+        }
+
+        // --- HABILIDADES ACTIVAS ---
+        function addActiva() {
+            const name = document.getElementById('act-name').value;
+            const desc = document.getElementById('act-desc').value;
+            if (!name) return alert("Ponle nombre a la habilidad");
+            character.activas.push({ name, desc });
+            document.getElementById('act-name').value = '';
+            document.getElementById('act-desc').value = '';
+            saveData();
+            renderActivas();
+        }
+
+        function removeActiva(index) {
+            character.activas.splice(index, 1);
+            saveData();
+            renderActivas();
+        }
+
+        function renderActivas() {
+            const list = document.getElementById('activas-list');
+            list.innerHTML = '';
+            character.activas.forEach((act, i) => {
+                list.innerHTML += `
+                    <div class="list-item">
+                        <button class="remove" onclick="removeActiva(${i})">X</button>
+                        <strong>${act.name}</strong>
+                        <div style="font-size:0.9em; margin-top:5px;">${act.desc}</div>
+                    </div>`;
+            });
+        }
+
+        // --- HABILIDADES PASIVAS ---
+        function addPasiva() {
+            const name = document.getElementById('pas-name').value;
+            const desc = document.getElementById('pas-desc').value;
+            const stat = document.getElementById('pas-stat').value;
+            const bonus = document.getElementById('pas-bonus').value;
+            if (!name) return alert("Ponle nombre a la pasiva");
+            
+            character.pasivas.push({ name, desc, stat, bonus });
+            document.getElementById('pas-name').value = '';
+            document.getElementById('pas-desc').value = '';
+            saveData();
+            renderPasivas();
+        }
+
+        function removePasiva(index) {
+            character.pasivas.splice(index, 1);
+            saveData();
+            renderPasivas();
+        }
+
+        function renderPasivas() {
+            const list = document.getElementById('pasivas-list');
+            list.innerHTML = '';
+            character.pasivas.forEach((pas, i) => {
+                let statText = pas.stat !== 'none' ? `<br><span style="color:var(--accent)">Bono: +${pas.bonus} a ${pas.stat}</span>` : '<br><span style="color:#aaa">Situacional / Manual</span>';
+                list.innerHTML += `
+                    <div class="list-item">
+                        <button class="remove" onclick="removePasiva(${i})">X</button>
+                        <strong>${pas.name}</strong>
+                        <div style="font-size:0.9em; margin-top:5px;">${pas.desc} ${statText}</div>
+                    </div>`;
+            });
+            calculateTotals(); // Recalcular stats por si cambia
+        }
+
+        // --- INVENTARIO ---
+        function addInventoryCategory() {
+            const name = document.getElementById('inv-cat-name').value;
+            if (!name) return;
+            character.inventario.push({ name, items: [] });
+            document.getElementById('inv-cat-name').value = '';
+            saveData();
+            renderInventory();
+        }
+
+        function removeCategory(catIndex) {
+            if(confirm("¿Seguro que quieres borrar este contenedor y todo lo que hay dentro?")) {
+                character.inventario.splice(catIndex, 1);
+                saveData();
+                renderInventory();
+            }
+        }
+
+        function addItem(catIndex) {
+            const name = prompt("Nombre del objeto:");
+            if (!name) return;
+            const desc = prompt("Descripción (opcional):") || "";
+            character.inventario[catIndex].items.push({ name, desc });
+            saveData();
+            renderInventory();
+        }
+
+        function removeItem(catIndex, itemIndex) {
+            character.inventario[catIndex].items.splice(itemIndex, 1);
+            saveData();
+            renderInventory();
+        }
+
+        function renderInventory() {
+            const list = document.getElementById('inventory-list');
+            list.innerHTML = '';
+            character.inventario.forEach((cat, cIndex) => {
+                let html = `
+                    <div class="inventory-container">
+                        <h4>${cat.name} 
+                            <div>
+                                <button onclick="addItem(${cIndex})" style="font-size:12px; padding:2px 5px;">+ Objeto</button>
+                                <button class="danger" onclick="removeCategory(${cIndex})" style="font-size:12px; padding:2px 5px;">Borrar</button>
+                            </div>
+                        </h4>`;
+                
+                cat.items.forEach((item, iIndex) => {
+                    html += `
+                        <div class="list-item" style="padding: 5px 10px;">
+                            <button class="remove" style="top:5px;" onclick="removeItem(${cIndex}, ${iIndex})">X</button>
+                            <strong>${item.name}</strong>
+                            <div style="font-size:0.8em; color:#ccc;">${item.desc}</div>
+                        </div>`;
+                });
+                html += `</div>`;
+                list.innerHTML += html;
+            });
+        }
+
+        // --- EXPORTAR / IMPORTAR / LIMPIAR ---
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(character));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href",     dataStr);
+            downloadAnchorNode.setAttribute("download", (character.nombre || "personaje") + ".json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    localStorage.setItem('rpg_character', JSON.stringify(imported));
+                    loadData();
+                    alert("¡Personaje importado con éxito!");
+                } catch (err) {
+                    alert("Error al leer el archivo. Asegúrate de que es un JSON válido.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearData() {
+            if (confirm("¡ATENCIÓN! Vas a borrar todo. ¿Has exportado primero para no perder los datos?")) {
+                localStorage.removeItem('rpg_character');
+                location.reload();
+            }
+        }
+
+        // Arrancar
+        window.onload = init;
+    </script>
+</body>
+</html>
